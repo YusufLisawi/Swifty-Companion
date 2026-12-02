@@ -1,5 +1,5 @@
 // Our small UI kit. Screens only build with these pieces, so the look stays the same everywhere.
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -178,8 +178,53 @@ export function Avatar({
   headers?: Record<string, string>;
   size?: number;
 }) {
-  const [failed, setFailed] = useState(false);
+  // Result of the last download, remembered with the url it belongs to.
+  const [loaded, setLoaded] = useState<{ uri: string; data: string | null } | null>(null);
+  const [badImage, setBadImage] = useState(false);
   const box = { width: size, height: size, borderRadius: size / 2 };
+  const authorization = headers?.Authorization;
+
+  // The 42 CDN answers 403 without the token, and the Android <Image> does not send
+  // custom headers. So we download the picture with fetch (which does send them)
+  // and show it as a data URI.
+  useEffect(() => {
+    let cancelled = false;
+    if (uri === '') {
+      return;
+    }
+    (async () => {
+      try {
+        const response = await fetch(uri, {
+          headers: authorization ? { Authorization: authorization } : {},
+        });
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
+        }
+        const blob = await response.blob();
+        const dataUri = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+        if (!cancelled) {
+          setLoaded({ uri, data: dataUri });
+        }
+      } catch (error) {
+        console.log('Could not load the picture:', error);
+        if (!cancelled) {
+          setLoaded({ uri, data: null });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [uri, authorization]);
+
+  const current = loaded !== null && loaded.uri === uri ? loaded : null;
+  const failed = badImage || (current !== null && current.data === null);
+  const source = current !== null ? current.data : null;
 
   if (uri === '' || failed) {
     const initials = name
@@ -194,9 +239,14 @@ export function Avatar({
       </View>
     );
   }
-  return (
-    <Image style={box} source={{ uri, headers }} onError={() => setFailed(true)} />
-  );
+  if (source === null) {
+    return (
+      <View style={[styles.avatarEmpty, box]}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+  return <Image style={box} source={{ uri: source }} onError={() => setBadImage(true)} />;
 }
 
 const text = StyleSheet.create({

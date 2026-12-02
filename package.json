@@ -19,6 +19,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "dev": "./run.sh",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",

@@ -92,7 +92,11 @@ export function parseUser(json: unknown): User {
 
   let imageUrl = '';
   const image = readObject(data.image);
-  if (typeof image.link === 'string') {
+  // The "medium" version is enough for the avatar and much lighter than the full picture.
+  const versions = readObject(image.versions);
+  if (typeof versions.medium === 'string') {
+    imageUrl = versions.medium;
+  } else if (typeof image.link === 'string') {
     imageUrl = image.link;
   }
 
