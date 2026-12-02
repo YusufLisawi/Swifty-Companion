@@ -22,21 +22,40 @@ grep -q '^EXPO_PUBLIC_API_UID=.\+' .env || fail "EXPO_PUBLIC_API_UID is empty in
 grep -q '^EXPO_PUBLIC_API_SECRET=.\+' .env || fail "EXPO_PUBLIC_API_SECRET is empty in .env"
 echo "OK"
 
-# 2. Packages
+# 2. Node + npm: always use the version pinned in .nvmrc (via nvm), never the old system node
+step "Checking Node.js"
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+  echo "nvm not found, installing it into $NVM_DIR"
+  curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | PROFILE=/dev/null bash
+fi
+set +u
+. "$NVM_DIR/nvm.sh"
+nvm install >/dev/null   # reads .nvmrc, does nothing if already installed
+nvm use >/dev/null
+nvm alias default "$(cat .nvmrc)" >/dev/null
+set -u
+npm install -g npm@latest --no-fund --no-audit >/dev/null 2>&1 || echo "(could not update npm, continuing)"
+echo "node $(node -v), npm $(npm -v)"
+
+# 3. Packages (reinstalled if they were installed with another Node major version)
 step "Checking node_modules"
-if [ ! -d node_modules ]; then
-  npm install
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+if [ ! -d node_modules ] || [ "$(cat node_modules/.node-major 2>/dev/null)" != "$NODE_MAJOR" ]; then
+  rm -rf node_modules
+  npm install --no-fund
+  echo "$NODE_MAJOR" > node_modules/.node-major
 else
   echo "Already installed"
 fi
 
-# 3. Android tools
+# 4. Android tools
 step "Checking the Android SDK ($ANDROID_HOME)"
 command -v adb >/dev/null || fail "adb not found. Is the SDK in $ANDROID_HOME? (goinfre may have been wiped)"
 command -v emulator >/dev/null || fail "emulator not found in $ANDROID_HOME/emulator"
 echo "OK"
 
-# 4. Emulator
+# 5. Emulator
 step "Starting the emulator"
 adb start-server >/dev/null 2>&1
 if adb devices | grep -q 'emulator-.*device$'; then
@@ -55,7 +74,7 @@ until [ "$(adb shell getprop sys.boot_completed </dev/null 2>/dev/null | tr -d '
 done
 echo " ready"
 
-# 5. Metro port
+# 6. Metro port
 step "Checking port 8081"
 PID="$(lsof -ti tcp:8081 -sTCP:LISTEN 2>/dev/null || true)"
 if [ -n "$PID" ]; then
@@ -69,6 +88,6 @@ else
   echo "Free"
 fi
 
-# 6. App (-c clears the cache so the .env values are always read again)
+# 7. App (-c clears the cache so the .env values are always read again)
 step "Starting Expo"
 exec npx expo start --android -c

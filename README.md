@@ -18,7 +18,7 @@ After creating `.env` (step 2 below):
 ./run.sh        # or: npm run dev
 ```
 
-It checks `.env`, runs `npm install` if needed, starts the emulator and waits for it to boot,
+It checks `.env`, switches to the Node.js version in `.nvmrc` (through nvm, installed if missing) with the latest npm, runs `npm install` if needed, starts the emulator and waits for it to boot,
 frees port 8081 if another Metro is running (it asks first), then runs `npx expo start --android -c`.
 Other SDK or emulator: `ANDROID_HOME=/path/to/Sdk AVD=My_Avd ./run.sh`.
 
@@ -26,7 +26,7 @@ The steps below do the same thing by hand.
 
 ### What you need
 
-- **Node.js** and **npm**
+- **Node.js 26+** and **npm 12+** (`nvm use` picks the version from `.nvmrc`; `run.sh` does it for you)
 - **Android:** the Android SDK with an emulator (AVD), for example from Android Studio.
   On 42 machines the SDK is in `~/goinfre/Android/Sdk`. `goinfre` can be wiped, so check that it is still there.
 - **iOS (macOS only):** Xcode with an iOS simulator.
